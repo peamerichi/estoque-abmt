@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>Estoque ABMT</title>
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Login -->
+        <div id="tela-login" class="tela ativa">
+            <div class="login-container">
+                <div class="logo-area">
+                    <h1>ESTOQUE</h1>
+                    <h2>ABMT</h2>
+                </div>
+                <div id="login-aviso-admin" class="aviso aviso-warning" style="display:none">
+                    Primeiro acesso: usuário <b>admin</b>, senha <b>admin123</b>. Troque a senha após o login!
+                </div>
+                <form id="form-login" autocomplete="off">
+                    <input type="text" id="login-usuario" placeholder="Usuário" required autocomplete="username">
+                    <input type="password" id="login-senha" placeholder="Senha" required autocomplete="current-password">
+                    <button type="submit" class="btn btn-primary btn-full">ENTRAR</button>
+                </form>
+                <div id="login-erro" class="aviso aviso-error" style="display:none"></div>
+            </div>
+        </div>
+
+        <!-- Troca de Senha Obrigatória -->
+        <div id="tela-trocar-senha" class="tela">
+            <div class="login-container">
+                <div class="logo-area">
+                    <h1>TROCAR SENHA</h1>
+                    <p class="subtitle">Sua senha é temporária. Defina uma nova senha para continuar.</p>
+                </div>
+                <form id="form-trocar-senha" autocomplete="off">
+                    <input type="password" id="trocar-senha-atual" placeholder="Senha atual" required>
+                    <input type="password" id="trocar-nova-senha" placeholder="Nova senha" required>
+                    <input type="password" id="trocar-confirmar-senha" placeholder="Confirmar nova senha" required>
+                    <button type="submit" class="btn btn-primary btn-full">SALVAR NOVA SENHA</button>
+                </form>
+                <div id="trocar-senha-erro" class="aviso aviso-error" style="display:none"></div>
+            </div>
+        </div>
+
+        <!-- Menu Principal -->
+        <div id="tela-menu" class="tela">
+            <div class="header">
+                <div class="header-left">
+                    <h1>Estoque ABMT</h1>
+                    <span id="menu-usuario" class="user-label"></span>
+                </div>
+                <div class="header-right">
+                    <button id="btn-sino" class="btn-icon" style="display:none" onclick="App.navegar('notificacoes')">
+                        <span class="sino">&#128276;</span>
+                        <span id="badge-notif" class="badge" style="display:none">0</span>
+                    </button>
+                    <button class="btn-icon" onclick="App.logout()">Sair</button>
+                </div>
+            </div>
+            <div class="offline-bar" id="offline-bar" style="display:none">OFFLINE</div>
+            <div class="menu-grid" id="menu-grid"></div>
+        </div>
+
+        <!-- Tela de Registro (Entrada/Saída/Devolução) -->
+        <div id="tela-registro" class="tela">
+            <div class="header">
+                <button class="btn-voltar" onclick="App.navegar('menu')">&larr;</button>
+                <h1 id="registro-titulo">ENTRADA</h1>
+            </div>
+            <div id="registro-etapa-categoria" class="etapa">
+                <h2>Selecione a categoria</h2>
+                <div class="categoria-grid" id="categoria-grid"></div>
+            </div>
+            <div id="registro-etapa-form" class="etapa" style="display:none">
+                <form id="form-registro" autocomplete="off">
+                    <div id="campos-especificos"></div>
+                    <div id="campos-comuns"></div>
+                    <div id="campo-fotos">
+                        <label>Fotos (mín. 1, máx. 4)</label>
+                        <button type="button" class="btn btn-secondary" id="btn-camera" onclick="Camera.abrir()">TIRAR FOTO</button>
+                        <div id="fotos-preview" class="fotos-grid"></div>
+                    </div>
+                    <div id="campo-observacoes">
+                        <label>Observações</label>
+                        <textarea id="reg-observacoes" rows="3" placeholder="Observações (opcional)"></textarea>
+                    </div>
+                </form>
+                <button type="button" class="btn btn-primary btn-full" onclick="Forms.revisarRegistro()">REVISAR</button>
+            </div>
+            <div id="registro-etapa-revisao" class="etapa" style="display:none">
+                <h2>Revisão do Registro</h2>
+                <div id="revisao-conteudo"></div>
+                <div class="revisao-botoes">
+                    <button class="btn btn-secondary" onclick="Forms.voltarParaForm()">EDITAR</button>
+                    <button class="btn btn-primary" id="btn-finalizar" onclick="Forms.finalizar()">FINALIZAR</button>
+                </div>
+            </div>
+            <div id="registro-etapa-sucesso" class="etapa" style="display:none">
+                <div class="sucesso-container">
+                    <h1>REGISTRADO COM SUCESSO</h1>
+                    <div id="sucesso-sequencial"></div>
+                    <div id="sucesso-qrcode"></div>
+                    <button class="btn btn-primary btn-full" onclick="App.navegar('menu')">VOLTAR AO MENU</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tela de Saldo -->
+        <div id="tela-saldo" class="tela">
+            <div class="header">
+                <button class="btn-voltar" onclick="App.navegar('menu')">&larr;</button>
+                <h1>SALDO</h1>
+            </div>
+            <div class="busca-container">
+                <input type="text" id="busca-saldo" placeholder="Buscar por sequencial, OC, OV, NF..." onkeyup="App.buscaGeral(this.value, 'saldo')">
+            </div>
+            <div id="saldo-cards"></div>
+            <div id="saldo-detalhe" style="display:none"></div>
+        </div>
+
+        <!-- Tela de Histórico -->
+        <div id="tela-historico" class="tela">
+            <div class="header">
+                <button class="btn-voltar" onclick="App.navegar('menu')">&larr;</button>
+                <h1>HISTÓRICO</h1>
+            </div>
+            <div class="busca-container">
+                <input type="text" id="busca-historico" placeholder="Buscar por sequencial, OC, OV, NF..." onkeyup="App.buscaGeral(this.value, 'historico')">
+            </div>
+            <div id="filtros-historico" class="filtros-container"></div>
+            <div id="historico-lista"></div>
+            <button id="btn-carregar-mais" class="btn btn-secondary btn-full" style="display:none" onclick="App.carregarMaisHistorico()">CARREGAR MAIS</button>
+        </div>
+
+        <!-- Tela de Meus Registros -->
+        <div id="tela-meus-registros" class="tela">
+            <div class="header">
+                <button class="btn-voltar" onclick="App.navegar('menu')">&larr;</button>
+                <h1>MEUS REGISTROS</h1>
+            </div>
+            <div class="periodo-filtro">
+                <button class="btn-periodo ativo" data-periodo="hoje">Hoje</button>
+                <button class="btn-periodo" data-periodo="ontem">Ontem</button>
+                <button class="btn-periodo" data-periodo="semana">Semana</button>
+                <button class="btn-periodo" data-periodo="mes">Mês</button>
+            </div>
+            <div id="meus-registros-lista"></div>
+        </div>
+
+        <!-- Tela de Detalhe -->
+        <div id="tela-detalhe" class="tela">
+            <div class="header">
+                <button class="btn-voltar" onclick="App.voltarDetalhe()">&larr;</button>
+                <h1>DETALHE</h1>
+            </div>
+            <div id="detalhe-conteudo"></div>
+        </div>
+
+        <!-- Tela de Notificações -->
+        <div id="tela-notificacoes" class="tela">
+            <div class="header">
+                <button class="btn-voltar" onclick="App.navegar('menu')">&larr;</button>
+                <h1>NOTIFICAÇÕES</h1>
+            </div>
+            <div id="notificacoes-lista"></div>
+        </div>
+
+        <!-- Tela de Feedback -->
+        <div id="tela-feedback" class="tela">
+            <div class="header">
+                <button class="btn-voltar" onclick="App.navegar('menu')">&larr;</button>
+                <h1>FEEDBACK</h1>
+            </div>
+            <div class="feedback-container">
+                <div class="estrelas" id="estrelas-container"></div>
+                <textarea id="feedback-comentario" rows="4" placeholder="Deixe seu comentário sobre o sistema..."></textarea>
+                <button class="btn btn-primary btn-full" onclick="App.enviarFeedback()">ENVIAR FEEDBACK</button>
+                <div id="feedbacks-anteriores"></div>
+            </div>
+        </div>
+
+        <!-- Tela Dashboard -->
+        <div id="tela-dashboard" class="tela">
+            <div class="header">
+                <button class="btn-voltar" onclick="App.navegar('menu')">&larr;</button>
+                <h1>DASHBOARD</h1>
+            </div>
+            <div class="periodo-filtro">
+                <button class="btn-periodo ativo" data-periodo="mes" data-tela="dashboard">Mês</button>
+                <button class="btn-periodo" data-periodo="semana" data-tela="dashboard">Semana</button>
+                <button class="btn-periodo" data-periodo="hoje" data-tela="dashboard">Hoje</button>
+                <button class="btn-periodo" data-periodo="trimestre" data-tela="dashboard">Trimestre</button>
+            </div>
+            <div id="dashboard-conteudo"></div>
+        </div>
+
+        <!-- Tela de Conferência -->
+        <div id="tela-conferencia" class="tela">
+            <div class="header">
+                <button class="btn-voltar" onclick="App.navegar('menu')">&larr;</button>
+                <h1>CONFERÊNCIA</h1>
+            </div>
+            <div id="conferencia-conteudo"></div>
+        </div>
+
+        <!-- Tela de Exportar -->
+        <div id="tela-exportar" class="tela">
+            <div class="header">
+                <button class="btn-voltar" onclick="App.navegar('menu')">&larr;</button>
+                <h1>EXPORTAR</h1>
+            </div>
+            <div class="export-container">
+                <div class="export-card" onclick="App.exportar('historico', 'xlsx')">
+                    <h3>Histórico</h3><p>Excel (.xlsx)</p>
+                </div>
+                <div class="export-card" onclick="App.exportar('historico', 'pdf')">
+                    <h3>Histórico</h3><p>PDF</p>
+                </div>
+                <div class="export-card" onclick="App.exportar('saldo', 'xlsx')">
+                    <h3>Saldo Atual</h3><p>Excel (.xlsx)</p>
+                </div>
+                <div class="export-card" onclick="App.exportar('saldo', 'pdf')">
+                    <h3>Saldo Atual</h3><p>PDF</p>
+                </div>
+                <div class="export-card" onclick="App.exportar('conferencia', 'xlsx')">
+                    <h3>Conferência</h3><p>Excel (.xlsx)</p>
+                </div>
+                <div class="export-card" onclick="App.exportar('devolucoes', 'xlsx')">
+                    <h3>Devoluções</h3><p>Excel (.xlsx)</p>
+                </div>
+                <div class="export-card" onclick="App.exportar('divergencias', 'xlsx')">
+                    <h3>Divergências</h3><p>Excel (.xlsx)</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tela de Usuários -->
+        <div id="tela-usuarios" class="tela">
+            <div class="header">
+                <button class="btn-voltar" onclick="App.navegar('menu')">&larr;</button>
+                <h1>USUÁRIOS</h1>
+            </div>
+            <button class="btn btn-primary" onclick="App.mostrarFormUsuario()" style="margin:16px">NOVO USUÁRIO</button>
+            <div id="usuarios-lista"></div>
+            <div id="form-usuario-modal" class="modal" style="display:none">
+                <div class="modal-content">
+                    <h2 id="usuario-modal-titulo">Novo Usuário</h2>
+                    <form id="form-usuario" autocomplete="off">
+                        <input type="text" id="usr-nome" placeholder="Nome completo" required>
+                        <input type="text" id="usr-login" placeholder="Login" required>
+                        <input type="password" id="usr-senha" placeholder="Senha temporária" required>
+                        <div class="toggle-group" id="usr-perfil-group">
+                            <button type="button" class="toggle-btn ativo" data-value="operador">Operador</button>
+                            <button type="button" class="toggle-btn" data-value="gestor">Gestor</button>
+                            <button type="button" class="toggle-btn" data-value="diretor">Diretor</button>
+                        </div>
+                        <div class="modal-buttons">
+                            <button type="button" class="btn btn-secondary" onclick="App.fecharModal('form-usuario-modal')">CANCELAR</button>
+                            <button type="submit" class="btn btn-primary">SALVAR</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal de Câmera -->
+        <div id="camera-modal" class="modal" style="display:none">
+            <div class="modal-content camera-content">
+                <video id="camera-video" autoplay playsinline></video>
+                <div class="camera-controls">
+                    <button class="btn btn-secondary" onclick="Camera.fechar()">CANCELAR</button>
+                    <button class="btn btn-primary btn-capture" onclick="Camera.capturar()">CAPTURAR</button>
+                </div>
+                <canvas id="camera-canvas" style="display:none"></canvas>
+            </div>
+        </div>
+
+        <!-- Modal QR Scanner -->
+        <div id="qr-modal" class="modal" style="display:none">
+            <div class="modal-content">
+                <h2>Escanear QR Code</h2>
+                <div id="qr-reader"></div>
+                <button class="btn btn-secondary btn-full" onclick="App.fecharQRScanner()" style="margin-top:16px">CANCELAR</button>
+            </div>
+        </div>
+
+        <!-- Toast -->
+        <div id="toast" class="toast" style="display:none"></div>
+    </div>
+
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="/static/js/camera.js"></script>
+    <script src="/static/js/forms.js"></script>
+    <script src="/static/js/app.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/static/js/sw.js');
+        }
+    </script>
+</body>
+</html>
