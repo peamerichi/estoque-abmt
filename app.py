@@ -225,7 +225,7 @@ def registrar_movimento():
         data.get('localizacao'),
         json.dumps(data.get('fotos', [])),
         data.get('observacoes'), numero_sequencial,
-        json.dumps(data.get('dados_especificos', {})),
+        json.dumps(data.get('dados_especificos') or data.get('dados') or {}),
         uuid_cliente,
         data.get('status_recebimento'), data.get('divergencia_descricao'),
         session['user_id']
@@ -323,6 +323,97 @@ def saldo_detalhado(categoria):
 
     conn.close()
     return jsonify({'items': resultado, 'total': total, 'page': page, 'per_page': ITEMS_PER_PAGE})
+
+
+@app.route('/api/saldo/<categoria>/agrupado', methods=['GET'])
+@login_required
+def saldo_agrupado(categoria):
+    """Agrupa saldo por potência (Transformadores) ou tipo (Cobre/Alumínio)."""
+    if categoria not in CATEGORIAS:
+        return jsonify({'error': 'Categoria inválida'}), 400
+
+    conn = get_db()
+    campo = 'quantidade' if categoria in CATEGORIAS_POR_QUANTIDADE else 'peso_liquido'
+
+    # Buscar todas entradas ativas com dados_json
+    entradas = conn.execute(
+        f"SELECT dados_json, COALESCE(SUM({campo}), 0) as total FROM movimentos "
+        f"WHERE categoria = ? AND tipo = 'entrada' AND status = 'ativo' GROUP BY dados_json",
+        (categoria,)
+    ).fetchall()
+
+    saidas = conn.execute(
+        f"SELECT dados_json, COALESCE(SUM({campo}), 0) as total FROM movimentos "
+        f"WHERE categoria = ? AND tipo = 'saida' AND status = 'ativo' GROUP BY dados_json",
+        (categoria,)
+    ).fetchall()
+
+    devolucoes = conn.execute(
+        f"SELECT dados_json, COALESCE(SUM({campo}), 0) as total FROM movimentos "
+        f"WHERE categoria = ? AND tipo = 'devolucao' AND status = 'ativo' GROUP BY dados_json",
+        (categoria,)
+    ).fetchall()
+
+    # Agrupar por chave descritiva (potência para trafos, tipo para cobre/aluminio)
+    grupos = {}
+
+    def get_grupo_key(dados_json_str):
+        try:
+            dados = json.loads(dados_json_str or '{}')
+        except (json.JSONDecodeError, TypeError):
+            dados = {}
+        if categoria == 'Transformadores no Estado' or categoria == 'Caixa e Núcleo':
+            pot = dados.get('potencia', '?')
+            tipo_t = dados.get('tipo_transformador', '')
+            label = f"{pot} kVA"
+            if tipo_t:
+                label += f" ({tipo_t})"
+            return label, float(pot) if pot != '?' else 0
+        elif categoria in ('Cobre', 'Alumínio'):
+            return dados.get('tipo', 'Sem tipo'), 0
+        elif categoria == 'Óleo':
+            return dados.get('tipo_oleo', 'Sem tipo'), 0
+        elif 'Bobinas' in categoria or 'Chapas' in categoria:
+            espessura = dados.get('espessura', '?')
+            tipo_aco = dados.get('tipo_aco', '')
+            return f"{tipo_aco} {espessura}mm".strip(), 0
+        return 'Outros', 0
+
+    for row in entradas:
+        key, sort_val = get_grupo_key(row['dados_json'])
+        if key not in grupos:
+            grupos[key] = {'label': key, 'entradas': 0, 'saidas': 0, 'devolucoes': 0, 'sort': sort_val}
+        grupos[key]['entradas'] += row['total']
+
+    for row in saidas:
+        key, sort_val = get_grupo_key(row['dados_json'])
+        if key not in grupos:
+            grupos[key] = {'label': key, 'entradas': 0, 'saidas': 0, 'devolucoes': 0, 'sort': sort_val}
+        grupos[key]['saidas'] += row['total']
+
+    for row in devolucoes:
+        key, sort_val = get_grupo_key(row['dados_json'])
+        if key not in grupos:
+            grupos[key] = {'label': key, 'entradas': 0, 'saidas': 0, 'devolucoes': 0, 'sort': sort_val}
+        grupos[key]['devolucoes'] += row['total']
+
+    resultado = []
+    for key, g in grupos.items():
+        saldo = g['entradas'] + g['devolucoes'] - g['saidas']
+        resultado.append({
+            'grupo': g['label'],
+            'entradas': g['entradas'],
+            'saidas': g['saidas'],
+            'devolucoes': g['devolucoes'],
+            'saldo': saldo,
+            'sort': g['sort']
+        })
+
+    resultado.sort(key=lambda x: x['sort'])
+    conn.close()
+
+    unidade = 'L' if categoria == 'Óleo' else ('un' if categoria in CATEGORIAS_POR_QUANTIDADE else 'kg')
+    return jsonify({'grupos': resultado, 'unidade': unidade})
 
 
 # ── Histórico ──

@@ -211,24 +211,50 @@ const App = {
         cards.style.display = 'none';
         container.style.display = 'block';
 
-        container.innerHTML = `
-            <button class="btn btn-secondary" onclick="document.getElementById('saldo-cards').style.display='block';document.getElementById('saldo-detalhe').style.display='none'" style="margin:16px">
-                &larr; Voltar
-            </button>
-            <h2 style="padding:0 16px">${categoria}</h2>
-            <p style="padding:8px 16px;color:var(--text-muted)">Carregando itens...</p>
-        `;
+        const voltarBtn = `<button class="btn btn-secondary" onclick="document.getElementById('saldo-cards').style.display='block';document.getElementById('saldo-detalhe').style.display='none'" style="margin:16px">&larr; Voltar</button>`;
+
+        container.innerHTML = `${voltarBtn}<h2 style="padding:0 16px">${categoria}</h2><p style="padding:8px 16px;color:var(--text-muted)">Carregando...</p>`;
 
         try {
-            const res = await fetch(`/api/saldo/${encodeURIComponent(categoria)}`);
-            const data = await res.json();
+            // Carregar visão agrupada + itens individuais em paralelo
+            const [resAgrup, resItems] = await Promise.all([
+                fetch(`/api/saldo/${encodeURIComponent(categoria)}/agrupado`),
+                fetch(`/api/saldo/${encodeURIComponent(categoria)}`)
+            ]);
+            const dataAgrup = await resAgrup.json();
+            const dataItems = await resItems.json();
 
-            let html = `<button class="btn btn-secondary" onclick="document.getElementById('saldo-cards').style.display='block';document.getElementById('saldo-detalhe').style.display='none'" style="margin:16px">&larr; Voltar</button>`;
-            html += `<h2 style="padding:0 16px">${categoria} (${data.items.length} itens)</h2>`;
+            let html = voltarBtn;
+            html += `<h2 style="padding:0 16px">${categoria}</h2>`;
 
-            data.items.forEach(item => {
+            // Mostrar agrupamento por potência/tipo se houver dados
+            if (dataAgrup.grupos && dataAgrup.grupos.length > 0) {
+                const totalSaldo = dataAgrup.grupos.reduce((s, g) => s + g.saldo, 0);
+                html += `<div style="padding:0 16px 8px"><span style="font-size:28px;font-weight:700;color:var(--accent)">${this.formatarNumero(totalSaldo)}</span> <span style="color:var(--text-muted)">${dataAgrup.unidade} total</span></div>`;
+                html += `<div style="padding:0 16px 16px">`;
+                dataAgrup.grupos.forEach(g => {
+                    if (g.saldo <= 0) return;
+                    html += `
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;margin:4px 0;background:var(--card-bg);border-radius:8px;border-left:4px solid var(--accent)">
+                            <span style="font-weight:600;font-size:15px">${g.grupo}</span>
+                            <div style="text-align:right">
+                                <span style="font-size:20px;font-weight:700;color:var(--accent)">${this.formatarNumero(g.saldo)}</span>
+                                <span style="color:var(--text-muted);font-size:12px"> ${dataAgrup.unidade}</span>
+                                ${g.entradas > 0 ? `<br><span style="font-size:11px;color:#4ade80">+${this.formatarNumero(g.entradas)} ent</span>` : ''}
+                                ${g.saidas > 0 ? `<span style="font-size:11px;color:#f87171;margin-left:4px">-${this.formatarNumero(g.saidas)} saí</span>` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+            }
+
+            // Itens individuais
+            html += `<h3 style="padding:8px 16px;color:var(--text-muted);border-top:1px solid var(--border)">Itens individuais (${dataItems.items.length})</h3>`;
+
+            dataItems.items.forEach(item => {
                 const dados = item.dados_especificos || {};
-                let info = Object.entries(dados).map(([k, v]) => v ? `${v}` : '').filter(Boolean).join(' | ');
+                let info = this.formatarDadosEspecificos(dados, categoria);
                 html += `
                     <div class="card" onclick="App.verDetalhe(${item.id}, 'saldo')">
                         <div class="card-header">
@@ -236,7 +262,7 @@ const App = {
                             <span class="card-badge badge-entrada">Saldo: ${this.formatarNumero(item.saldo_item)}</span>
                         </div>
                         <div class="card-body">
-                            <p>${info}</p>
+                            ${info ? `<p style="font-weight:600;color:var(--accent)">${info}</p>` : ''}
                             ${item.localizacao ? `<p>📍 ${item.localizacao}</p>` : ''}
                             <p>OC: ${item.ordem_compra || '—'} | Fornecedor: ${item.fornecedor || '—'}</p>
                         </div>
@@ -251,6 +277,33 @@ const App = {
         } catch {
             container.innerHTML += '<p class="aviso aviso-error" style="margin:16px">Erro ao carregar detalhes</p>';
         }
+    },
+
+    formatarDadosEspecificos(dados, categoria) {
+        if (!dados || Object.keys(dados).length === 0) return '';
+        if (categoria === 'Transformadores no Estado' || categoria === 'Caixa e Núcleo') {
+            const parts = [];
+            if (dados.tipo_transformador) parts.push(dados.tipo_transformador === 'monofasico' ? 'Monofásico' : 'Trifásico');
+            if (dados.potencia) parts.push(`${dados.potencia} kVA`);
+            if (dados.marca) parts.push(dados.marca);
+            if (dados.tensao_alta && dados.tensao_baixa) parts.push(`${dados.tensao_alta}/${dados.tensao_baixa}V`);
+            if (dados.com_oleo) parts.push(dados.com_oleo === 'com_oleo' ? 'C/ óleo' : 'S/ óleo');
+            return parts.join(' · ');
+        }
+        if (categoria === 'Cobre' || categoria === 'Alumínio') {
+            return dados.tipo || '';
+        }
+        if (categoria === 'Óleo') {
+            return dados.tipo_oleo || '';
+        }
+        if (categoria.includes('Bobinas') || categoria.includes('Chapas')) {
+            const parts = [];
+            if (dados.tipo_aco) parts.push(dados.tipo_aco);
+            if (dados.espessura) parts.push(`${dados.espessura}mm`);
+            if (dados.largura) parts.push(`Larg: ${dados.largura}mm`);
+            return parts.join(' · ');
+        }
+        return Object.values(dados).filter(Boolean).join(' | ');
     },
 
     // ── Histórico ──
@@ -299,7 +352,7 @@ const App = {
     renderMovimentos(items, container) {
         items.forEach(item => {
             const dados = item.dados_especificos || {};
-            let info = Object.entries(dados).map(([, v]) => v ? `${v}` : '').filter(Boolean).join(' | ');
+            let info = this.formatarDadosEspecificos(dados, item.categoria);
 
             const badgeClass = item.status === 'estornado' ? 'badge-estornado' :
                 item.tipo === 'entrada' ? 'badge-entrada' :
@@ -370,8 +423,29 @@ const App = {
                 html += `<img src="/api/qrcode/${item.numero_sequencial}" style="width:120px;height:120px;background:white;padding:4px;border-radius:8px;margin:8px 0">`;
             }
 
+            const labelMap = {
+                tipo_transformador: 'Tipo', potencia: 'Potência (kVA)', marca: 'Marca',
+                tensao_alta: 'Tensão Alta (V)', tensao_baixa: 'Tensão Baixa (V)',
+                tipo_envolvente: 'Envolvente', com_oleo: 'Óleo',
+                tipo_aco: 'Tipo Aço', espessura: 'Espessura (mm)', largura: 'Largura (mm)',
+                tipo: 'Tipo', tipo_oleo: 'Tipo Óleo',
+                peso_caixa: 'Peso Caixa (kg)', peso_nucleo: 'Peso Núcleo (kg)',
+                altura_caixa: 'Altura Caixa', largura_caixa: 'Largura Caixa', comprimento_caixa: 'Comprimento Caixa',
+                altura_nucleo: 'Altura Núcleo', largura_nucleo: 'Largura Núcleo', comprimento_nucleo: 'Comprimento Núcleo',
+                altura_janela: 'Altura Janela', largura_janela: 'Largura Janela'
+            };
+            const valMap = {
+                monofasico: 'Monofásico', trifasico: 'Trifásico',
+                envolvente: 'Envolvente', empilhado: 'Empilhado',
+                com_oleo: 'Com óleo', sem_oleo: 'Sem óleo',
+                GO: 'Grão Orientado (GO)', GNO: 'Grão Não Orientado (GNO)'
+            };
             for (const [key, val] of Object.entries(dados)) {
-                if (val) html += `<div class="revisao-item"><label>${key}</label><span>${val}</span></div>`;
+                if (val) {
+                    const label = labelMap[key] || key;
+                    const display = valMap[val] || val;
+                    html += `<div class="revisao-item"><label>${label}</label><span>${display}</span></div>`;
+                }
             }
 
             const campos = {
