@@ -166,7 +166,7 @@ def init_db():
     if not admin:
         cursor.execute(
             "INSERT INTO usuarios (nome, usuario, senha_hash, perfil, senha_temporaria) VALUES (?, ?, ?, ?, ?)",
-            ('Administrador', 'admin', generate_password_hash('admin123'), 'diretor', 1)
+            ('Administrador', 'admin', generate_password_hash('admin123', method='pbkdf2:sha256'), 'diretor', 1)
         )
 
     conn.commit()

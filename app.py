@@ -123,7 +123,7 @@ def trocar_senha():
 
     conn.execute(
         "UPDATE usuarios SET senha_hash = ?, senha_temporaria = 0 WHERE id = ?",
-        (generate_password_hash(nova), session['user_id'])
+        (generate_password_hash(nova, method='pbkdf2:sha256'), session['user_id'])
     )
     conn.commit()
     conn.close()
@@ -1019,7 +1019,7 @@ def criar_usuario():
     try:
         conn.execute(
             "INSERT INTO usuarios (nome, usuario, senha_hash, perfil, senha_temporaria) VALUES (?, ?, ?, ?, 1)",
-            (data['nome'], data['usuario'], generate_password_hash(data['senha']), perfil)
+            (data['nome'], data['usuario'], generate_password_hash(data['senha'], method='pbkdf2:sha256'), perfil)
         )
         conn.commit()
     except Exception:
@@ -1092,7 +1092,7 @@ def reset_senha():
     nova_senha = data.get('nova_senha', 'temp1234')
     conn.execute(
         "UPDATE usuarios SET senha_hash = ?, senha_temporaria = 1 WHERE id = ?",
-        (generate_password_hash(nova_senha), uid)
+        (generate_password_hash(nova_senha, method='pbkdf2:sha256'), uid)
     )
     conn.commit()
     conn.close()
