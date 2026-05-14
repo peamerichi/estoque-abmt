@@ -105,6 +105,24 @@ def logout():
     return jsonify({'ok': True})
 
 
+@app.route('/api/me', methods=['GET'])
+def me():
+    if 'user_id' not in session:
+        return jsonify({'authenticated': False}), 401
+    conn = get_db()
+    user = conn.execute("SELECT id, nome, perfil, senha_temporaria FROM usuarios WHERE id = ? AND ativo = 1", (session['user_id'],)).fetchone()
+    conn.close()
+    if not user:
+        session.clear()
+        return jsonify({'authenticated': False}), 401
+    return jsonify({
+        'id': user['id'],
+        'nome': user['nome'],
+        'perfil': user['perfil'],
+        'senha_temporaria': bool(user['senha_temporaria'])
+    })
+
+
 @app.route('/api/usuario/trocar-senha', methods=['PUT'])
 @login_required
 def trocar_senha():
@@ -186,9 +204,7 @@ def registrar_movimento():
                 'requer_autorizacao': True
             }), 422
 
-    numero_sequencial = None
-    if tipo == 'entrada':
-        numero_sequencial = get_next_sequencial(conn)
+    numero_sequencial = get_next_sequencial(conn)
 
     conn.execute("""
         INSERT INTO movimentos (

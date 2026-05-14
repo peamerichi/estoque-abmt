@@ -190,12 +190,17 @@ def calcular_saldo(conn, categoria):
         (categoria,)
     ).fetchone()[0]
 
-    saidas = conn.execute(
-        f"SELECT COALESCE(SUM({campo}), 0) FROM movimentos WHERE categoria = ? AND tipo IN ('saida', 'devolucao') AND status = 'ativo'",
+    devolucoes = conn.execute(
+        f"SELECT COALESCE(SUM({campo}), 0) FROM movimentos WHERE categoria = ? AND tipo = 'devolucao' AND status = 'ativo'",
         (categoria,)
     ).fetchone()[0]
 
-    return entradas - saidas
+    saidas = conn.execute(
+        f"SELECT COALESCE(SUM({campo}), 0) FROM movimentos WHERE categoria = ? AND tipo = 'saida' AND status = 'ativo'",
+        (categoria,)
+    ).fetchone()[0]
+
+    return entradas + devolucoes - saidas
 
 
 def calcular_saldo_por_oc(conn, categoria, ordem_compra):
@@ -209,12 +214,17 @@ def calcular_saldo_por_oc(conn, categoria, ordem_compra):
         (categoria, ordem_compra)
     ).fetchone()[0]
 
-    saidas_oc = conn.execute(
-        f"SELECT COALESCE(SUM({campo}), 0) FROM movimentos WHERE categoria = ? AND ordem_compra_origem = ? AND tipo IN ('saida', 'devolucao') AND status = 'ativo'",
+    devolucoes_oc = conn.execute(
+        f"SELECT COALESCE(SUM({campo}), 0) FROM movimentos WHERE categoria = ? AND ordem_compra_origem = ? AND tipo = 'devolucao' AND status = 'ativo'",
         (categoria, ordem_compra)
     ).fetchone()[0]
 
-    return entradas - saidas_oc
+    saidas_oc = conn.execute(
+        f"SELECT COALESCE(SUM({campo}), 0) FROM movimentos WHERE categoria = ? AND ordem_compra_origem = ? AND tipo = 'saida' AND status = 'ativo'",
+        (categoria, ordem_compra)
+    ).fetchone()[0]
+
+    return entradas + devolucoes_oc - saidas_oc
 
 
 def criar_notificacao(conn, tipo_acao, descricao, movimento_id=None, prioridade='normal', destinatario_id=None):

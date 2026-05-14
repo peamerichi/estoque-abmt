@@ -20,6 +20,21 @@ const App = {
             });
         });
 
+        // Verificar sessão existente ao carregar a página
+        try {
+            const res = await fetch('/api/me');
+            if (res.ok) {
+                const data = await res.json();
+                this.usuario = data;
+                if (data.senha_temporaria) {
+                    this.navegar('trocar-senha');
+                } else {
+                    this.navegar('menu');
+                }
+                return;
+            }
+        } catch (e) { /* sem sessão, mostra login */ }
+
     },
 
     async login() {
