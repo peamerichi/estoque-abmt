@@ -20,7 +20,6 @@ const App = {
             });
         });
 
-        document.getElementById('login-aviso-admin').style.display = 'block';
     },
 
     async login() {
@@ -39,7 +38,6 @@ const App = {
             if (res.ok) {
                 this.usuario = data;
                 erro.style.display = 'none';
-                document.getElementById('login-aviso-admin').style.display = 'none';
 
                 if (data.senha_temporaria) {
                     this.navegar('trocar-senha');
