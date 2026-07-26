@@ -1,0 +1,24 @@
+/* Horizon: Centro de Tudo — estilos base.
+   Todo o jogo é desenhado no canvas; o CSS só garante tela cheia sem scroll. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b1020;
+  touch-action: none;               /* impede gestos do navegador durante o jogo */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: auto;
+}
